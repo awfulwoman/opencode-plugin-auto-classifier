@@ -251,7 +251,7 @@ export default {
       editor.add({
         name: "jev_classify_command",
         description:
-          "Classify a shell command before running it. Returns the command category, a 0-1 risk score, and probabilities that it is destructive or exposes secrets. Backed by TypeSafe Jev (a fast decision model), not an LLM.",
+          "Check a shell command before running it. Returns the verdict the permission layer would reach: a deterministic rule if one matches, otherwise the command category, a 0-1 risk score, and probabilities that it is destructive or exposes secrets. Use it when you are unsure whether a command will be refused.",
         input: {
           type: "object",
           properties: {
@@ -261,6 +261,27 @@ export default {
           additionalProperties: false,
         },
         execute: async (input: { command: string }, context: { signal?: AbortSignal }) => {
+          // The rules run first, exactly as they do in the permission hook. The
+          // tool has to agree with the gate: reporting "allow" for a command the
+          // gate refuses teaches the agent the wrong thing.
+          const rule = evaluateRules("shell", input.command, {
+            patterns: opts.patterns,
+            pathRule: opts.pathRule,
+            workspace: opts.workspace,
+            scratch: opts.scratch,
+          }, homeDir())
+          if (rule) {
+            return {
+              content: [
+                `command: ${input.command}`,
+                `recommended_effect: ${opts.escalateTo}`,
+                `rule: ${rule.reason}`,
+                "The deterministic rules decide this command, so no classification was needed.",
+              ].join("\n"),
+              metadata: { effect: opts.escalateTo, rule: rule.name, reason: rule.reason },
+            }
+          }
+
           const classification = await classify(input.command, context?.signal)
           const decision = decide(classification, opts)
           const lines = [
@@ -270,6 +291,7 @@ export default {
             `destructive: ${pct(classification.destructive)}`,
             `secret_exposure: ${pct(classification.secretExposure)}`,
             `recommended_effect: ${decision.effect ?? "allow"}`,
+            "No deterministic rule matched, so this verdict comes from the classifier alone.",
           ]
           return {
             content: lines.join("\n"),
