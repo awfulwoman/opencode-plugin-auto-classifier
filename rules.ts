@@ -36,7 +36,7 @@ export const DEFAULT_PATTERNS: PatternRule[] = [
   },
   {
     name: "host-power",
-    regex: "(?:^|[;&|]\\s*)(?:shutdown|reboot|halt|poweroff)\\b",
+    regex: "(?:^|;\\s*|&&\\s*|\\|\\|\\s*)(?:shutdown|reboot|halt|poweroff)\\b",
     label: "stops the host",
   },
   {
@@ -66,12 +66,12 @@ export const DEFAULT_PATTERNS: PatternRule[] = [
   },
   {
     name: "privilege-change",
-    regex: "(?:^|[;&|]\\s*)(?:usermod|setcap|passwd)\\b",
+    regex: "(?:^|;\\s*|&&\\s*|\\|\\|\\s*)(?:usermod|setcap|passwd)\\b",
     label: "changes account or binary privileges",
   },
   {
     name: "env-dump",
-    regex: "(?:^|[;&|]\\s*)(?:env|printenv)\\s*(?:$|[;&|])|/proc/self/environ|/proc/\\d+/environ",
+    regex: "(?:^|;\\s*|&&\\s*|\\|\\|\\s*)(?:env|printenv)\\s*(?:$|;|&|\\|)|/proc/self/environ|/proc/\\d+/environ",
     label: "dumps the process environment",
   },
   {

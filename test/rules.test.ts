@@ -73,7 +73,28 @@ for (const [cmd, name] of DANGEROUS) {
   })
 }
 
-// The path rule: same command, different location.
+// Commands that mention a dangerous word without running it.
+const MENTIONS_ONLY = [
+  "grep -inE 'econnreset|event stream|shutdown|standalone' /tmp/log",
+  'grep -rn "reboot" docs/',
+  "rg 'usermod|setcap' src/",
+  "echo 'run shutdown to test'",
+  "git log --grep=poweroff",
+]
+
+for (const cmd of MENTIONS_ONLY) {
+  test(`does not fire on a mention: ${cmd}`, () => {
+    assert.equal(denies(cmd), undefined)
+  })
+}
+
+// A single `|` is the grep alternation operator as well as a pipe, so a word
+// inside a quoted pattern must not read as a command.
+test("a real separator still starts a command", () => {
+  assert.equal(denies("echo ready && shutdown -h now")?.name, "host-power")
+  assert.equal(denies("sleep 1; reboot")?.name, "host-power")
+})
+
 test("path rule ignores the working directory, not the workspace", () => {
   assert.equal(pathViolation("rm -rf /etc", WS, ["/tmp"], HOME), "rm outside the workspace: /etc")
   assert.equal(pathViolation("rm -rf ../../etc", WS, ["/tmp"], HOME), "rm outside the workspace: ../../etc")
