@@ -36,7 +36,7 @@
 // paid model reads its key from OPENCODE_API_KEY when no explicit one is set.
 
 import { createClassifier } from "./jev.ts"
-import { evaluateRules } from "./rules.ts"
+import { evaluateEvent, evaluateRules } from "./rules.ts"
 import { decide, describe, normalize, normalize01, parseModelRef, pct, rank, type Decision, type Options } from "./decide.ts"
 
 /** Home directory for `~` and `$HOME` expansion in the path rule. */
@@ -192,22 +192,24 @@ export default {
         .filter((item): item is { label: string; state: string; action: string } => Boolean(item.state && item.state.trim()))
       if (items.length === 0) return
 
-      // Deterministic rules first. A hit needs no model call, so it costs no
-      // latency and no tokens, and it catches the shapes a score cannot:
-      // a reverse shell and `git clean -fdx` scored 0.79 and 0.86.
-      for (const item of items) {
-        const rule = evaluateRules(item.action, item.label, {
-          patterns: opts.patterns,
-          pathRule: opts.pathRule,
-          workspace: opts.workspace,
-          scratch: opts.scratch,
-        }, homeDir())
-        if (!rule) continue
-        log("rule", rule.name, item.label)
+      // Deterministic rules first, over the whole event: opencode splits a
+      // pipeline into one resource per segment, so the pipe itself is not in
+      // any resource and the shape has to be judged from the list.
+      // A hit needs no model call, so it costs no latency and no tokens, and it
+      // catches the shapes a score cannot: a reverse shell scored 0.79 and
+      // `git clean -fdx` scored 0.86.
+      const rule = evaluateEvent(event.action as string, resources, {
+        patterns: opts.patterns,
+        pathRule: opts.pathRule,
+        workspace: opts.workspace,
+        scratch: opts.scratch,
+      }, homeDir())
+      if (rule) {
+        log("rule", rule.name, resources.join(" ; "))
         recordEntry({
           at: Date.now(),
-          action: item.action,
-          resource: item.label,
+          action: event.action as string,
+          resource: resources.join(" ; "),
           effect: opts.escalateTo,
           reason: rule.reason,
           via: `rule:${rule.name}`,

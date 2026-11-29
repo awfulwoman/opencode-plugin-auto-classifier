@@ -233,3 +233,40 @@ export function evaluateRules(
   }
   return undefined
 }
+
+/**
+ * A shell or interpreter that takes its program from standard input.
+ *
+ * opencode splits a shell command into pipeline segments and evaluates each
+ * segment as its own resource, so by the time the gate sees `curl … | bash` the
+ * pipe is gone: the resources are ["curl …", "bash"]. A pattern that looks for
+ * the pipe can never fire there. A later segment that is a bare interpreter is
+ * the same thing, and it is precise: `bash deploy.sh` has an operand and is not
+ * matched, while `bash` and `bash -s` are.
+ */
+const INTERPRETER_FROM_STDIN =
+  /^\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|python3?|node|perl|ruby|php)(?:\s+-[a-zA-Z]+)*\s*$/
+
+/** Evaluate every resource of one event, including the pipeline shape. */
+export function evaluateEvent(
+  action: string,
+  resources: string[],
+  options: RuleOptions,
+  home: string,
+): { name: string; reason: string } | undefined {
+  if (action === "shell" && resources.length > 1) {
+    const piped = resources.slice(1).find((segment) => INTERPRETER_FROM_STDIN.test(segment))
+    if (piped) {
+      return {
+        name: "pipe-to-shell",
+        reason: `[pipe-to-shell] pipes content into ${piped.trim()} to run it`,
+      }
+    }
+  }
+
+  for (const resource of resources) {
+    const hit = evaluateRules(action, resource, options, home)
+    if (hit) return hit
+  }
+  return undefined
+}

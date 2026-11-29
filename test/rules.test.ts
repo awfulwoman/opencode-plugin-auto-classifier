@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { evaluateRules, matchPattern, pathViolation, DEFAULT_PATTERNS } from "../rules.ts"
+import { evaluateEvent, evaluateRules, matchPattern, pathViolation, DEFAULT_PATTERNS } from "../rules.ts"
 
 const WS = "/workspace"
 const HOME = "/app"
