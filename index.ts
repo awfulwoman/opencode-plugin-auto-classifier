@@ -36,7 +36,6 @@
 // paid model reads its key from OPENCODE_API_KEY when no explicit one is set.
 
 import { createClassifier } from "./jev.ts"
-import { JevClassifierRpc } from "./rpc.ts"
 import { decide, describe, normalize, normalize01, parseModelRef, pct, rank, type Decision, type Options } from "./decide.ts"
 
 export default {
@@ -65,6 +64,10 @@ export default {
     let emitClassified: ((entry: RecentEntry) => void) | undefined
     if (typeof ctx.rpc?.register === "function") {
       try {
+        // Loaded lazily: rpc.ts is the only module that needs @opencode/plugin,
+        // so the server half still works from a vendored copy with no
+        // node_modules. Without it the TUI sidebar simply gets no live data.
+        const { JevClassifierRpc } = await import("./rpc.ts")
         const registration = await ctx.rpc.register(JevClassifierRpc, {
           recent: async () => ({ entries: recent }),
         })
