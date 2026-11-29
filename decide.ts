@@ -16,6 +16,14 @@ export type Options = {
   timeoutMs?: number
   /** How to read `score` answers: "auto" (default), "index" or "unit". */
   scoreScale?: "auto" | "index" | "unit"
+  /** Deterministic pattern rules: false disables, a list replaces the built-ins. */
+  patterns?: boolean | Array<{ name: string; regex: string; label: string }>
+  /** Refuse destructive verbs that target a path outside the workspace. */
+  pathRule?: boolean
+  /** Root that counts as inside for `pathRule`. Defaults to the working directory. */
+  workspace?: string
+  /** Paths that are always safe to write and delete. */
+  scratch?: string[]
   askRisk?: number
   askDestructive?: number
   askSecret?: number
@@ -42,6 +50,10 @@ export const DEFAULTS = {
   model: "jev-1.13",
   timeoutMs: 10_000,
   scoreScale: "auto" as "auto" | "index" | "unit",
+  patterns: true as boolean | Array<{ name: string; regex: string; label: string }>,
+  pathRule: true,
+  workspace: "",
+  scratch: ["/tmp", "/var/tmp"] as string[],
   askRisk: 0.7,
   askDestructive: 0.4,
   askSecret: 0.8,

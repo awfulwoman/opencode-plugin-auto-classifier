@@ -36,7 +36,14 @@
 // paid model reads its key from OPENCODE_API_KEY when no explicit one is set.
 
 import { createClassifier } from "./jev.ts"
+import { evaluateRules } from "./rules.ts"
 import { decide, describe, normalize, normalize01, parseModelRef, pct, rank, type Decision, type Options } from "./decide.ts"
+
+/** Home directory for `~` and `$HOME` expansion in the path rule. */
+function homeDir(): string {
+  const env = (globalThis as any).process?.env ?? {}
+  return env.HOME || "/root"
+}
 
 export default {
   id: "auto-classifier",
@@ -184,6 +191,33 @@ export default {
         .map((resource) => ({ label: resource, action: event.action as string, state: describe(event.action, resource) }))
         .filter((item): item is { label: string; state: string; action: string } => Boolean(item.state && item.state.trim()))
       if (items.length === 0) return
+
+      // Deterministic rules first. A hit needs no model call, so it costs no
+      // latency and no tokens, and it catches the shapes a score cannot:
+      // a reverse shell and `git clean -fdx` scored 0.79 and 0.86.
+      for (const item of items) {
+        const rule = evaluateRules(item.action, item.label, {
+          patterns: opts.patterns,
+          pathRule: opts.pathRule,
+          workspace: opts.workspace,
+          scratch: opts.scratch,
+        }, homeDir())
+        if (!rule) continue
+        log("rule", rule.name, item.label)
+        recordEntry({
+          at: Date.now(),
+          action: item.action,
+          resource: item.label,
+          effect: opts.escalateTo,
+          reason: rule.reason,
+          via: `rule:${rule.name}`,
+        })
+        if (rank(opts.escalateTo) > rank(event.effect ?? "allow")) {
+          event.effect = opts.escalateTo
+          event.message = `[auto-classifier] ${rule.reason}`
+        }
+        return
+      }
 
       let decision: Decision
       try {
